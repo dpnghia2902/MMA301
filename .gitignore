@@ -1,0 +1,16 @@
+# Ignore node_modules ở BE và FE
+snake-be/node_modules/
+SnakeGameApp/node_modules/
+
+# Nếu BE dùng logs
+be/logs/
+be/*.log
+
+# Nếu FE dùng Expo hoặc React Native
+fe/.expo/
+fe/android/
+fe/ios/
+
+# Thêm ignore chung
+.env
+.DS_Store
