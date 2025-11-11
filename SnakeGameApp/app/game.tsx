@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, Modal, TouchableOpacity, StyleSheet } from "react-native";
+import { View, Text, Modal, TouchableOpacity, Platform } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import styles, { MAP_SIZE, CELL } from "./gameStyle";
+import styles, { arrowStyles, escStyles, MAP_SIZE, CELL } from "./gameStyle";
 
 type Pos = { x: number; y: number };
 type Snake = { positions: Pos[]; score: number };
@@ -18,11 +18,38 @@ export default function GameScreenOffline() {
   const [speedMultiplier, setSpeedMultiplier] = useState(1);
   const [gameOver, setGameOver] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
 
   const isOpposite = (dir1: typeof direction, dir2: typeof direction) => {
     return (dir1==="up" && dir2==="down") || (dir1==="down" && dir2==="up") ||
            (dir1==="left" && dir2==="right") || (dir1==="right" && dir2==="left");
   };
+
+  const handleArrow = (dir: "up"|"down"|"left"|"right") => {
+    if(!isOpposite(direction, dir)) setDirection(dir);
+  };
+
+  const toggleMenu = () => {
+    setMenuVisible(prev => !prev);
+    setPaused(prev => !prev);
+  };
+
+  // Keyboard support for web
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      const handleKey = (e: KeyboardEvent) => {
+        switch(e.key){
+          case "ArrowUp": handleArrow("up"); break;
+          case "ArrowDown": handleArrow("down"); break;
+          case "ArrowLeft": handleArrow("left"); break;
+          case "ArrowRight": handleArrow("right"); break;
+          case "Escape": toggleMenu(); break;
+        }
+      };
+      window.addEventListener("keydown", handleKey);
+      return () => window.removeEventListener("keydown", handleKey);
+    }
+  }, [direction]);
 
   // Move snake
   useEffect(() => {
@@ -58,46 +85,56 @@ export default function GameScreenOffline() {
     return () => clearInterval(t);
   }, [direction, food, gameOver, paused, speedMultiplier, username, userId]);
 
-  const handleResume = () => setPaused(false);
+  const handleResume = () => {
+    setMenuVisible(false);
+    setPaused(false);
+  };
   const handleExit = () =>
     router.replace(`/menu?username=${encodeURIComponent(username || "")}&userId=${encodeURIComponent(userId || "")}`);
 
-  const handleArrow = (dir: "up"|"down"|"left"|"right") => {
-    if(!isOpposite(direction, dir)) setDirection(dir);
-  };
-
   return (
     <View style={styles.container}>
+      {/* ESC Button (mobile only) */}
+      {Platform.OS !== "web" && (
+        <TouchableOpacity style={escStyles.btn} onPress={toggleMenu}>
+          <Text style={escStyles.text}>ESC</Text>
+        </TouchableOpacity>
+      )}
+
       <Text style={styles.header}>Offline Snake</Text>
       <View style={[styles.map, { width: MAP_SIZE*CELL, height: MAP_SIZE*CELL }]}>
-        {snake.positions.map((p, i)=>(<View key={i} style={[styles.cell, { left:p.x*CELL, top:p.y*CELL, backgroundColor:"green" }]} />))}
+        {snake.positions.map((p, i)=>(
+          <View key={i} style={[styles.cell, { left:p.x*CELL, top:p.y*CELL, backgroundColor:"green" }]} />
+        ))}
         <View style={[styles.cell, { left: food.x*CELL, top: food.y*CELL, backgroundColor:"red" }]} />
       </View>
-      <Text style={{color:"#fff", marginTop:10}}>Score: {snake.score}</Text>
+      <Text style={styles.score}>Score: {snake.score}</Text>
       {gameOver && <Text style={{color:"red", fontSize:20}}>Game Over</Text>}
 
-      {/* Arrow Buttons */}
-      <View style={arrowStyles.container}>
-        <View style={arrowStyles.row}>
-          <TouchableOpacity style={arrowStyles.btn} onPress={() => handleArrow("up")}>
-            <Text style={arrowStyles.text}>↑</Text>
-          </TouchableOpacity>
+      {/* Arrow Buttons (mobile only) */}
+      {Platform.OS !== "web" && (
+        <View style={arrowStyles.container}>
+          <View style={arrowStyles.row}>
+            <TouchableOpacity style={arrowStyles.btn} onPress={() => handleArrow("up")}>
+              <Text style={arrowStyles.text}>↑</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={[arrowStyles.row, { justifyContent: "space-between" }]}>
+            <TouchableOpacity style={arrowStyles.btn} onPress={() => handleArrow("left")}>
+              <Text style={arrowStyles.text}>←</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={arrowStyles.btn} onPress={() => handleArrow("down")}>
+              <Text style={arrowStyles.text}>↓</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={arrowStyles.btn} onPress={() => handleArrow("right")}>
+              <Text style={arrowStyles.text}>→</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-        <View style={[arrowStyles.row, { justifyContent: "space-between" }]}>
-          <TouchableOpacity style={arrowStyles.btn} onPress={() => handleArrow("left")}>
-            <Text style={arrowStyles.text}>←</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={arrowStyles.btn} onPress={() => handleArrow("down")}>
-            <Text style={arrowStyles.text}>↓</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={arrowStyles.btn} onPress={() => handleArrow("right")}>
-            <Text style={arrowStyles.text}>→</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      )}
 
-      {/* Pause Modal */}
-      <Modal visible={paused} transparent animationType="fade">
+      {/* Pause / ESC Modal */}
+      <Modal visible={menuVisible} transparent animationType="fade">
         <View style={styles.modalBackground}>
           <View style={styles.modalBox}>
             <Text style={{color:"#fff", fontSize:18, marginBottom:20}}>Trò chơi tạm dừng</Text>
@@ -113,31 +150,3 @@ export default function GameScreenOffline() {
     </View>
   );
 }
-
-const arrowStyles = StyleSheet.create({
-  container: {
-    position: "absolute",
-    bottom: 100, 
-    width: "100%",
-    alignItems: "center"
-  },
-  row: { 
-    flexDirection: "row", 
-    justifyContent: "center", 
-    marginBottom: 15
-  },
-  btn: {
-    backgroundColor: "#333",
-    paddingVertical: 25,
-    paddingHorizontal: 30,
-    borderRadius: 12, 
-    margin: 8,
-    justifyContent: "center",
-    alignItems: "center"
-  },
-  text: { 
-    color: "#fff", 
-    fontSize: 28, 
-    fontWeight: "bold" 
-  }
-});

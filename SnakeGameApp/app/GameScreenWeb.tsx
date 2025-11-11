@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useRef } from "react";
-import { View, Text, Modal, TouchableOpacity, StyleSheet } from "react-native";
+import { View, Text, Modal, TouchableOpacity, Platform } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { connectSocket, leaveRoom } from "../services/socket";
-import styles, { CELL, MAP_SIZE } from "./gameStyle";
+import styles, { CELL, MAP_SIZE, arrowStyles, escStyles } from "./gameStyle";
 
 type Pos = { x: number; y: number };
 type Snake = { id: string; positions: Pos[]; score?: number; username?: string; direction?: string; status?: string };
@@ -68,7 +68,6 @@ export default function GameScreenWeb() {
     };
   }, [roomId]);
 
-  // --- Arrow buttons for Expo Go ---
   const sendDirection = (dir: "up"|"down"|"left"|"right") => {
     if(socketRef.current && roomId) {
       socketRef.current.emit("setDirection", { roomId, direction: dir });
@@ -85,8 +84,32 @@ export default function GameScreenWeb() {
     });
   };
 
+  // Keyboard support for web
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      const handleKey = (e: KeyboardEvent) => {
+        switch(e.key){
+          case "ArrowUp": sendDirection("up"); break;
+          case "ArrowDown": sendDirection("down"); break;
+          case "ArrowLeft": sendDirection("left"); break;
+          case "ArrowRight": sendDirection("right"); break;
+          case "Escape": setMenuVisible(prev => !prev); break;
+        }
+      };
+      window.addEventListener("keydown", handleKey);
+      return () => window.removeEventListener("keydown", handleKey);
+    }
+  }, []);
+
   return (
     <View style={styles.container}>
+      {/* ESC button for mobile */}
+      {Platform.OS !== "web" && (
+        <TouchableOpacity style={escStyles.btn} onPress={() => setMenuVisible(true)}>
+          <Text style={escStyles.text}>ESC</Text>
+        </TouchableOpacity>
+      )}
+
       <Text style={styles.header}>Online Multiplayer Snake</Text>
       {countdown !== null && <Text style={styles.countdown}>Game starts in: {countdown}</Text>}
 
@@ -104,7 +127,7 @@ export default function GameScreenWeb() {
                   height: CELL,
                   left: p.x * CELL,
                   top: p.y * CELL,
-                  backgroundColor: isDead ? "#555" : s.id === userIdRef.current ? "#0f0" : "#0a5",
+                  backgroundColor: isDead ? "#555" : s.id === userIdRef.current ? "#0f0" : "rgba(0, 60, 170, 1)",
                   borderRadius: CELL / 2
                 }}
               >
@@ -146,25 +169,27 @@ export default function GameScreenWeb() {
         ))}
       </View>
 
-      {/* Arrow container */}
-      <View style={arrowStyles.container}>
-        <View style={arrowStyles.row}>
-          <TouchableOpacity style={arrowStyles.btn} onPress={() => sendDirection("up")}>
-            <Text style={arrowStyles.text}>↑</Text>
-          </TouchableOpacity>
+      {/* Arrow Buttons (mobile only) */}
+      {Platform.OS !== "web" && (
+        <View style={arrowStyles.container}>
+          <View style={arrowStyles.row}>
+            <TouchableOpacity style={arrowStyles.btn} onPress={() => sendDirection("up")}>
+              <Text style={arrowStyles.text}>↑</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={arrowStyles.row}>
+            <TouchableOpacity style={arrowStyles.btn} onPress={() => sendDirection("left")}>
+              <Text style={arrowStyles.text}>←</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={arrowStyles.btn} onPress={() => sendDirection("down")}>
+              <Text style={arrowStyles.text}>↓</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={arrowStyles.btn} onPress={() => sendDirection("right")}>
+              <Text style={arrowStyles.text}>→</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-        <View style={arrowStyles.row}>
-          <TouchableOpacity style={arrowStyles.btn} onPress={() => sendDirection("left")}>
-            <Text style={arrowStyles.text}>←</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={arrowStyles.btn} onPress={() => sendDirection("down")}>
-            <Text style={arrowStyles.text}>↓</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={arrowStyles.btn} onPress={() => sendDirection("right")}>
-            <Text style={arrowStyles.text}>→</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      )}
 
       {/* Game Over Modal */}
       {gameOver && winner && (
@@ -202,31 +227,3 @@ export default function GameScreenWeb() {
     </View>
   );
 }
-
-const arrowStyles = StyleSheet.create({
-  container: {
-    position: "absolute",
-    bottom: 100,
-    width: "100%",
-    alignItems: "center"
-  },
-  row: { 
-    flexDirection: "row", 
-    justifyContent: "center", 
-    marginBottom: 15
-  },
-  btn: {
-    backgroundColor: "#333",
-    paddingVertical: 25,
-    paddingHorizontal: 30,
-    borderRadius: 12, 
-    margin: 8,
-    justifyContent: "center",
-    alignItems: "center"
-  },
-  text: { 
-    color: "#fff", 
-    fontSize: 28, 
-    fontWeight: "bold" 
-  }
-});
